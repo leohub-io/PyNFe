@@ -611,6 +611,62 @@ class ReformaTributariaSerializacaoTestCase(unittest.TestCase):
         vibs_in_icmstot = xml.xpath("//ns:ICMSTot/ns:vIBS", namespaces=self.ns)
         self.assertEqual(len(vibs_in_icmstot), 0)
 
+    def _adicionar_produto_com_desconto_frete_e_ibscbs(self, nf):
+        kwargs = self._base_product_kwargs()
+        kwargs.update(
+            desconto=Decimal("50.00"),
+            total_frete=Decimal("10.00"),
+            ibscbs_cst="000",
+            ibscbs_c_class_trib="000001",
+            ibscbs_vbc=Decimal("960.00"),
+            ibscbs_p_ibs_uf=Decimal("0.1000"),
+            ibscbs_v_ibs_uf=Decimal("0.96"),
+            ibscbs_p_ibs_mun=Decimal("0.0000"),
+            ibscbs_v_ibs_mun=Decimal("0.00"),
+            ibscbs_v_ibs=Decimal("0.96"),
+            ibscbs_p_cbs=Decimal("0.9000"),
+            ibscbs_v_cbs=Decimal("8.64"),
+        )
+        nf.adicionar_produto_servico(**kwargs)
+
+    # ------------------------------------------------------------------
+    # Test 6b: in 2026 vItem and vNFTot equal vNF, so the payments match
+    # vNFTot (rejection 865 compares them since 14/12/2026)
+    # ------------------------------------------------------------------
+    def test_vitem_e_vnftot_sem_ibs_cbs_em_2026(self):
+        nf = self._nota_fiscal(self._emitente(), self._cliente())
+        self._adicionar_produto_com_desconto_frete_e_ibscbs(nf)
+        nf.adicionar_pagamento(t_pag="01", x_pag="Dinheiro", v_pag=960.00, ind_pag=0)
+
+        xml = self._serializar_e_assinar()
+
+        vnf = xml.xpath("//ns:total/ns:ICMSTot/ns:vNF", namespaces=self.ns)[0].text
+        vitem = xml.xpath("//ns:det/ns:vItem", namespaces=self.ns)[0].text
+        vnftot = xml.xpath("//ns:total/ns:vNFTot", namespaces=self.ns)[0].text
+        vpag = xml.xpath("//ns:pag/ns:detPag/ns:vPag", namespaces=self.ns)[0].text
+        self.assertEqual(vnf, "960.00")
+        self.assertEqual(vitem, "960.00")
+        self.assertEqual(vnftot, "960.00")
+        self.assertEqual(vpag, vnftot)
+
+    # ------------------------------------------------------------------
+    # Test 6c: from 2027 on IBS and CBS add to vItem and vNFTot
+    # ------------------------------------------------------------------
+    def test_vitem_e_vnftot_com_ibs_cbs_a_partir_de_2027(self):
+        nf = self._nota_fiscal(self._emitente(), self._cliente())
+        nf.data_emissao = datetime.datetime(2027, 1, 15, 12, 0, 0, tzinfo=datetime.timezone.utc)
+        self._adicionar_produto_com_desconto_frete_e_ibscbs(nf)
+        nf.adicionar_pagamento(t_pag="01", x_pag="Dinheiro", v_pag=969.60, ind_pag=0)
+
+        xml = self._serializar_e_assinar()
+
+        vnf = xml.xpath("//ns:total/ns:ICMSTot/ns:vNF", namespaces=self.ns)[0].text
+        vitem = xml.xpath("//ns:det/ns:vItem", namespaces=self.ns)[0].text
+        vnftot = xml.xpath("//ns:total/ns:vNFTot", namespaces=self.ns)[0].text
+        self.assertEqual(vnf, "960.00")
+        self.assertEqual(vitem, "969.60")
+        self.assertEqual(vnftot, "969.60")
+
     # ------------------------------------------------------------------
     # Test 7: Totals in IBSCBSTot, NOT in ICMSTot
     # ------------------------------------------------------------------

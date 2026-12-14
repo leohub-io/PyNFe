@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+import datetime
 import random
 from decimal import Decimal
 
@@ -9,6 +10,10 @@ from pynfe.utils import normalizar_cnpj, so_numeros
 from pynfe.utils.flags import CODIGOS_ESTADOS, NF_STATUS
 
 from .base import CampoDeprecated, Entidade
+
+# Primeiro ano em que IBS, CBS e IS compoem vItem e vNFTot (NT 2025.002-RTC).
+# Em 2026 os tributos sao apenas informados e nao alteram o valor cobrado.
+ANO_INICIO_IBSCBS_NO_TOTAL = 2027
 
 
 class NotaFiscal(Entidade):
@@ -513,14 +518,11 @@ class NotaFiscal(Entidade):
         self.totais_cbs += obj.ibscbs_v_cbs
         self.totais_is += obj.is_valor
 
-        # - Total do item (vItem = vProd + vIBS + vCBS) - NT 2025.002
-        obj.vitem_valor = obj.valor_total_bruto + obj.ibscbs_v_ibs + obj.ibscbs_v_cbs
-
         # TODO calcular impostos aproximados
         # self.totais_tributos_aproximado += obj.tributos
 
         # vNF does NOT include IBS/CBS/IS (prohibited in 2025-2026 per NT 2025.002-RTC)
-        self.totais_icms_total_nota += (
+        item_total_nota = (
             obj.valor_total_bruto
             + obj.icms_st_valor
             + obj.fcp_st_valor
@@ -533,13 +535,26 @@ class NotaFiscal(Entidade):
             - obj.desconto
             - obj.icms_desonerado
         )
+        self.totais_icms_total_nota += item_total_nota
 
-        # - Total geral da NF-e (vNFTot = vNF + vIBS + vCBS) - NT 2025.002
-        self.totais_ibs_cbs_total_nota = (
-            self.totais_icms_total_nota + self.totais_ibs + self.totais_cbs
-        )
+        # - Total do item (vItem) - NT 2025.002-RTC
+        # Same composition as the item's share of vNF. IBS, CBS and IS only add to
+        # the total from 2027 on: in 2026 they are informed but not charged, so
+        # vItem and vNFTot must match what the customer pays (SEFAZ compares the
+        # payments with vNFTot since 14/12/2026, rejection 865).
+        obj.vitem_valor = item_total_nota
+        if self._ibscbs_compoe_total():
+            obj.vitem_valor += obj.ibscbs_v_ibs + obj.ibscbs_v_cbs + obj.is_valor
+
+        # - Total geral da NF-e (vNFTot = soma dos vItem) - NT 2025.002-RTC
+        self.totais_ibs_cbs_total_nota += obj.vitem_valor
 
         return obj
+
+    def _ibscbs_compoe_total(self):
+        """Indica se IBS, CBS e IS somam em vItem e vNFTot na data de emissao."""
+        data_emissao = self.data_emissao or datetime.datetime.now()
+        return data_emissao.year >= ANO_INICIO_IBSCBS_NO_TOTAL
 
     def adicionar_transporte_volume(self, **kwargs):
         """Adiciona uma instancia de Volume de Transporte"""
