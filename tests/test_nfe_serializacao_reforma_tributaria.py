@@ -654,9 +654,7 @@ class ReformaTributariaSerializacaoTestCase(unittest.TestCase):
     # ------------------------------------------------------------------
     def test_vitem_e_vnftot_com_ibs_cbs_a_partir_de_2027(self):
         nf = self._nota_fiscal(self._emitente(), self._cliente())
-        nf.data_emissao = datetime.datetime(
-            2027, 1, 15, 12, 0, 0, tzinfo=datetime.timezone.utc
-        )
+        nf.data_emissao = datetime.datetime(2027, 1, 15, 12, 0, 0, tzinfo=datetime.timezone.utc)
         self._adicionar_produto_com_desconto_frete_e_ibscbs(nf)
         nf.adicionar_pagamento(t_pag="01", x_pag="Dinheiro", v_pag=969.60, ind_pag=0)
 
