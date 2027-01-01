@@ -11,9 +11,10 @@ from pynfe.utils.flags import CODIGOS_ESTADOS, NF_STATUS
 
 from .base import CampoDeprecated, Entidade
 
-# Primeiro ano em que IBS, CBS e IS compoem vItem e vNFTot (NT 2025.002-RTC).
-# Em 2026 os tributos sao apenas informados e nao alteram o valor cobrado.
-ANO_INICIO_IBSCBS_NO_TOTAL = 2027
+# Primeira data de emissao em que IBS, CBS e IS compoem vItem e vNFTot.
+# Ate 28/02/2027 os tributos sao apenas informados e nao alteram o valor cobrado
+# (comunicado conjunto RFB/CGIBS de dezembro de 2026).
+DATA_INICIO_IBSCBS_NO_TOTAL = datetime.date(2027, 3, 1)
 
 
 class NotaFiscal(Entidade):
@@ -539,7 +540,7 @@ class NotaFiscal(Entidade):
 
         # - Total do item (vItem) - NT 2025.002-RTC
         # Same composition as the item's share of vNF. IBS, CBS and IS only add to
-        # the total from 2027 on: in 2026 they are informed but not charged, so
+        # the total from 01/03/2027 on: before that they are informed but not charged, so
         # vItem and vNFTot must match what the customer pays (SEFAZ compares the
         # payments with vNFTot since 14/12/2026, rejection 865).
         obj.vitem_valor = item_total_nota
@@ -554,7 +555,7 @@ class NotaFiscal(Entidade):
     def _ibscbs_compoe_total(self):
         """Indica se IBS, CBS e IS somam em vItem e vNFTot na data de emissao."""
         data_emissao = self.data_emissao or datetime.datetime.now()
-        return data_emissao.year >= ANO_INICIO_IBSCBS_NO_TOTAL
+        return data_emissao.date() >= DATA_INICIO_IBSCBS_NO_TOTAL
 
     def adicionar_transporte_volume(self, **kwargs):
         """Adiciona uma instancia de Volume de Transporte"""

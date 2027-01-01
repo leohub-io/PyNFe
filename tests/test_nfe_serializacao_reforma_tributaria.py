@@ -650,11 +650,11 @@ class ReformaTributariaSerializacaoTestCase(unittest.TestCase):
         self.assertEqual(vpag, vnftot)
 
     # ------------------------------------------------------------------
-    # Test 6c: from 2027 on IBS and CBS add to vItem and vNFTot
+    # Test 6c: from 01/03/2027 on IBS and CBS add to vItem and vNFTot
     # ------------------------------------------------------------------
-    def test_vitem_e_vnftot_com_ibs_cbs_a_partir_de_2027(self):
+    def test_vitem_e_vnftot_com_ibs_cbs_a_partir_de_marco_de_2027(self):
         nf = self._nota_fiscal(self._emitente(), self._cliente())
-        nf.data_emissao = datetime.datetime(2027, 1, 15, 12, 0, 0, tzinfo=datetime.timezone.utc)
+        nf.data_emissao = datetime.datetime(2027, 3, 1, 0, 0, 0, tzinfo=datetime.timezone.utc)
         self._adicionar_produto_com_desconto_frete_e_ibscbs(nf)
         nf.adicionar_pagamento(t_pag="01", x_pag="Dinheiro", v_pag=969.60, ind_pag=0)
 
@@ -666,6 +666,32 @@ class ReformaTributariaSerializacaoTestCase(unittest.TestCase):
         self.assertEqual(vnf, "960.00")
         self.assertEqual(vitem, "969.60")
         self.assertEqual(vnftot, "969.60")
+
+    # ------------------------------------------------------------------
+    # Test 6d: in January and February 2027 IBS and CBS are still only
+    # informed, so vNFTot equals vNF and the payments
+    # ------------------------------------------------------------------
+    def test_vitem_e_vnftot_sem_ibs_cbs_em_janeiro_e_fevereiro_de_2027(self):
+        brasilia = datetime.timezone(datetime.timedelta(hours=-3))
+        datas_emissao = (
+            datetime.datetime(2027, 1, 1, 0, 0, 0, tzinfo=brasilia),
+            datetime.datetime(2027, 2, 28, 23, 59, 59, tzinfo=brasilia),
+        )
+        for data_emissao in datas_emissao:
+            with self.subTest(data_emissao=data_emissao):
+                nf = self._nota_fiscal(self._emitente(), self._cliente())
+                nf.data_emissao = data_emissao
+                self._adicionar_produto_com_desconto_frete_e_ibscbs(nf)
+                nf.adicionar_pagamento(t_pag="01", x_pag="Dinheiro", v_pag=960.00, ind_pag=0)
+
+                xml = self._serializar_e_assinar()
+
+                vnf = xml.xpath("//ns:total/ns:ICMSTot/ns:vNF", namespaces=self.ns)[0].text
+                vitem = xml.xpath("//ns:det/ns:vItem", namespaces=self.ns)[0].text
+                vnftot = xml.xpath("//ns:total/ns:vNFTot", namespaces=self.ns)[0].text
+                self.assertEqual(vnf, "960.00")
+                self.assertEqual(vitem, "960.00")
+                self.assertEqual(vnftot, "960.00")
 
     # ------------------------------------------------------------------
     # Test 7: Totals in IBSCBSTot, NOT in ICMSTot
